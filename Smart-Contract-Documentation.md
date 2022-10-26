@@ -1,6 +1,6 @@
 ## Sandbox Smart Contracts !
 1) Sandbox is using 3 types of ERC smart contracts for Development: ERC20, ERC1155, ERC721. Templates for each involved with the creation of digital assets/NFT's are listed below
-* 1.1) ERC721: For Characters/Land. Provides ability to get accounts current token balance, supply of tokens, specific token owner information, NFT transactions are enabled from one account to another.
+* 1.1) ERC721: For in game Assets/Land. Provides ability to get accounts current token balance, supply of tokens, specific token owner information, NFT transactions are enabled from one account to another.
 
 ```Solidity
 //NFT Token contract ERC721 for characters/Land
@@ -252,7 +252,7 @@ contract Character is ERC721URIStorage, Ownable {
 }
 
 ```
-* 1.2) ERC1155: For ingame objects : hybrid of ERC20 AND ERC721. Both these are based on deploying a new smart contract separately for every token type or collection. In ERC20, what is sent to wrong address is lost forever. Also it is not possible to obtain a token identifier directly, making transactions with these tokens difficult. Ex: buyer decides to buy 5 NFTS from you, you will now have to carry out 5 different transactions separately. This obviously increases gas fees by a lot. Moreover ERC20 AND ERC721 are very incompatible. This is why ERC1155 is useful, reducing the data to distinguish one token from another. You can also send different NFT's in one transaction. Network congestion is greatly reduced and so is the gas fees to be paid. Other perks: register both fungible and nonfungible tokens. Secure Token Transfer (using a function in the contract)
+* 1.2) ERC1155: For ingame objects (land and assets) : hybrid of ERC20 AND ERC721. Both these are based on deploying a new smart contract separately for every token type or collection. In ERC20, what is sent to wrong address is lost forever. Also it is not possible to obtain a token identifier directly, making transactions with these tokens difficult. Ex: buyer decides to buy 5 NFTS from you, you will now have to carry out 5 different transactions separately. This obviously increases gas fees by a lot. Moreover ERC20 AND ERC721 are very incompatible. This is why ERC1155 is useful, reducing the data to distinguish one token from another. You can also send different NFT's in one transaction. Network congestion is greatly reduced and so is the gas fees to be paid. Other perks: register both fungible and nonfungible tokens. Secure Token Transfer (using a function in the contract)
  
 ```Solidity
 //NFT Token contract ERC1155 for objects akin to ingame Land/objects
@@ -456,7 +456,7 @@ contract Object is ERC1155, Ownable {
   }
 }
 ```
-* 1.3) ERC20: Using the contract code once you can create tokens. Makes token creation significantly faster. Contains 6 mandatory and 3 optional functions your smart contract must have. Mandatory: Total Supply, Balance Of, Transfer, Transfer from, Approve, Allowance. Optional functions: Name, Symbol, Separability.
+* 1.3) ERC20: Using the contract code once you can create tokens. Makes token creation significantly faster. Contains 6 mandatory and 3 optional functions your smart contract must have. Mandatory: Total Supply, Balance Of, Transfer, Transfer from, Approve, Allowance. Optional functions: Name, Symbol, Separability. In Sandbox used for : Sand, Gem and Catalysts tokens. 
  
 ```Solidity
 // NFT Sand Contract picked up straight from sandbox-smart-contracts/src/solc_0.8/Sand/SandBaseToken.sol
