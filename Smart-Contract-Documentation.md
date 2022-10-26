@@ -1,6 +1,7 @@
-# Welcome to the Aqifi-SmartContracts wiki!
+# Sandbox Smart Contracts !
 1) Sandbox is using 3 types of ERC smart contracts for Development: ERC20, ERC1155, ERC721. Templates for each involved with the creation of digital assets/NFT's are listed below
-* 1.1) ERC721: For Characters/Land. Provides ability to get accounts current token balance, supply of tokens, specific token owner information, NFT transactions are enabled from one account to another. 
+* 1.1) ERC721: For Characters/Land. Provides ability to get accounts current token balance, supply of tokens, specific token owner information, NFT transactions are enabled from one account to another.
+
 ```Solidity
 //NFT Token contract ERC721 for characters/Land
 // SPDX-License-Identifier: MIT
@@ -250,4 +251,235 @@ contract Character is ERC721URIStorage, Ownable {
   }
 }
 
+```
+* 1.2) ERC1155: For ingame objects : hybrid of ERC20 AND ERC721. Both these are based on deploying a new smart contract separately for every token type or collection. In ERC20, what is sent to wrong address is lost forever. Also it is not possible to obtain a token identifier directly, making transactions with these tokens difficult. Ex: buyer decides to buy 5 NFTS from you, you will now have to carry out 5 different transactions separately. This obviously increases gas fees by a lot. Moreover ERC20 AND ERC721 are very incompatible. This is why ERC1155 is useful, reducing the data to distinguish one token from another. You can also send different NFT's in one transaction. Network congestion is greatly reduced and so is the gas fees to be paid. Other perks: register both fungible and nonfungible tokens. Secure Token Transfer (using a function in the contract)
+ 
+```Solidity
+//NFT Token contract ERC1155 for objects akin to ingame Land/objects
+// SPDX-License-Identifier: MIT
+
+pragma solidity ^0.8.0;
+
+// imports for 1155 token contract from Openzeppelin
+// identical to character contract but there are some key differences with the token standards
+// ERC1155 is different in the constructor, there is a link to the base URI of each assets metadata (here its asteroid)
+import "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
+// safeMath oversees the arithmetic operations and checks for Bugs
+import "@openzeppelin/contracts/utils/math/SafeMath.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/utils/Counters.sol";
+// coverts uint256 to ASCII string decimal represenation. 
+import "@openzeppelin/contracts/utils/Strings.sol";
+
+contract Object is ERC1155, Ownable {
+  using Counters for Counters.Counter;
+  using SafeMath for uint256;
+  using Strings for string;
+  Counters.Counter private _tokenIDS;
+
+  uint256 public cost = 0.00 ether;
+  uint256 public maxSupply = 10000;
+
+  // Asteroid struct can be used within arrays and mappings
+  struct Asteroid {
+    uint256 id;
+    uint256 detected;
+    uint8 level;
+    string tokenURI;
+  }
+  // mapping that reference each Asteroid by their token id
+  // remember mappings are akin to dictionaries with KeyValue stores. 
+  // mapping is converting the Uint256 to the Asteroid. Mapping name is _tokenDetails 
+  mapping(uint256 => Asteroid) private _tokenDetails; // 0 -> however many get created
+  string public notRevealedUri =
+    "ipfs://QmYjmj6AgVxGvWUck4ufmVCt8FSKPcyPRydAkqmZZA21T3/asteroids-hidden.json";
+  bool public paused = false;
+  bool public revealed = false;
+
+  string public name;
+  string public symbol;
+  uint256 public tokensInCirculation;
+
+// the ipfs links to the base uri of each asteroids metada. This is efficient since we will
+// be uploading all the metadata json files first to ipfs and then batch assign each asteroid token id
+// to the metada link
+// hence we will be able to mint all our asteroids all at once. We cannot do that with ERC721 or others 
+  constructor()
+    ERC1155("ipfs://QmPJvYnCSeZUyqdiNpEgv4KWBVWK1SEh2Y8X1uScXWCCYg/{id}.json")
+  {
+    name = "Asteroid";
+    symbol = "AROID";
+    tokensInCirculation = 0;
+  }
+
+  /** func to apply conditions to token mint/creation
+   *  - condition: contract paused/unpaused
+   *  - condition: insufficient account balance
+   *  - condition: minting at least 1 or more
+   *  - condition: total minted + this potential tx is under maxsupply
+   *  - condition: minting limit per address
+   */
+  modifier spawnCompliance(uint256 _mintAmount) {
+    require(!paused, "The contract is paused!");
+    // condition: total minted + this potential tx is under maxsupply
+    require(
+      _tokenIDS.current() + _mintAmount <= maxSupply, //current() just gets the address
+      "Max supply exceeded!" //just checking if max supply has been exceeded. 
+    );
+    _;
+  }
+
+  // READ FUNCS
+ // URI's aid in the identification of tokens, API keys.
+  // func to get tokenURI
+  function uri(uint256 _id) public view override returns (string memory) {
+    if (revealed == true) {
+      return _tokenDetails[_id].tokenURI;
+    } else {
+      return notRevealedUri;
+    }
+  }
+
+  /** func to get token details
+   *  - token by id
+   *  - returns array
+   */
+  function getTokenDetails(uint256 _id) public view returns (Asteroid memory) {
+    return _tokenDetails[_id];
+  }
+
+  // func to get tokens in circulation
+  function getTokenCirculations() public view returns (uint256) {
+    return tokensInCirculation;
+  }
+
+  /** @dev Contract-level metadata for OpenSea. */
+  // Update for collection-specific metadata.
+  function contractURI() public pure returns (string memory) {
+    return
+      "ipfs://QmYjmj6AgVxGvWUck4ufmVCt8FSKPcyPRydAkqmZZA21T3/asteroids.json"; // Contract-level metadata
+  }
+
+  // WRITE FUNCS
+
+  // single mint is our publicly exposed func, _mint is parent contract's mint func
+  function spawn(uint256 _id, uint256 _amount) public onlyOwner {
+    for (uint256 i = 0; i < _amount; i++) {
+      // only owner address can mint owner_address, token_id, bytecode
+      _tokenDetails[tokensInCirculation] = Asteroid(
+        _id,
+        block.timestamp,
+        1,
+        uri(_id)
+      );
+      _mint(msg.sender, tokensInCirculation, 1, ""); // <- '1' in 1155 = NFT
+      // iterate circulating tokens by minted amount above
+      tokensInCirculation++; //just adding to the assets in circulation. 
+    }
+  }
+
+  // batch mint, big batch minting. 
+  // much changes dont need to happen (for example the land in metaverse)
+  function spawnBatch(
+    address _to,
+    uint256[] memory _ids,
+    uint256[] memory _amounts
+  ) external onlyOwner {
+    _mintBatch(_to, _ids, _amounts, "");
+    if (_ids.length > 0) {
+      for (uint256 i = tokensInCirculation; i < _ids.length; i++) {
+        // only owner address can mint owner_address, token_id, bytecode
+        _tokenDetails[tokensInCirculation] = Asteroid( //the struct Asteroid. 
+          i,
+          block.timestamp,
+          0,
+          uri(i)
+        );
+        // iterate circulating tokens by minted amount above
+        tokensInCirculation++; // minting of assets in big batches. 
+      }
+    }
+  }
+
+// burning a token effectively removes it from circulation
+// this effectively reduces the supply of the token in the ecosystem
+
+  function burn(uint256 _id, uint256 _amount) external {
+    _burn(msg.sender, _id, _amount);
+  }
+
+// burning many at the same time
+  function burnBatch(uint256[] memory _ids, uint256[] memory _amounts)
+    external
+  {
+    _burnBatch(msg.sender, _ids, _amounts);
+  }
+
+  function burnForMint(
+    address _from,
+    uint256[] memory _burnIds,
+    uint256[] memory _burnAmounts,
+    uint256[] memory _mintIds,
+    uint256[] memory _mintAmounts
+  ) external onlyOwner {
+    _burnBatch(_from, _burnIds, _burnAmounts);
+    _mintBatch(_from, _mintIds, _mintAmounts, "");
+  }
+// setting new cost after burning batch of tokens ?
+  function setCost(uint256 _newCost) public onlyOwner {
+    cost = _newCost;
+  }
+
+  /** onlyOwner (contractOwner address) funcs
+   */
+  // set hidden data
+  function setNotHiddenURI(string memory _notRevealedURI) public onlyOwner {
+    notRevealedUri = _notRevealedURI;
+  }
+
+  // reveal hidden data // not sure what this is doing. why if revealed == true we are setting revealed to false ?
+  function reveal() public onlyOwner {
+    if (revealed == true) {
+      revealed = false;
+    } else {
+      revealed = true;
+    }
+  }
+
+  function withdraw() external payable onlyOwner {
+    // This will transfer the remaining contract balance to the owner (contractOwner address).
+    // Do not remove this otherwise you will not be able to withdraw the funds.
+    // =============================================================================
+    (bool os, ) = payable(owner()).call{value: address(this).balance}("");
+    require(os);
+    // =============================================================================
+  }
+}
+```
+* 1.3) ERC20: Using the contract code once you can create tokens. Makes token creation significantly faster. Contains 6 mandatory and 3 optional functions your smart contract must have. Mandatory: Total Supply, Balance Of, Transfer, Transfer from, Approve, Allowance. Optional functions: Name, Symbol, Separability.
+ 
+```Solidity
+// NFT Sand Contract picked up straight from sandbox-smart-contracts/src/solc_0.8/Sand/SandBaseToken.sol
+// This is following a ERC20 infrastructure. They are removing ERC20execute extension. 
+// SPDX-License-Identifier: MIT
+
+pragma solidity 0.8.2;
+
+import "../common/BaseWithStorage/ERC20/extensions/ERC20BasicApproveExtension.sol";
+import "../common/BaseWithStorage/ERC20/ERC20BaseToken.sol";
+// ERC20 Execute Extension was part of the SandBaseToken contract. 
+contract SandBaseToken is ERC20BaseToken, ERC20BasicApproveExtension {
+    constructor(
+        address sandAdmin,
+        address executionAdmin,
+        address beneficiary,
+        uint256 amount
+    ) ERC20BaseToken("SAND", "SAND", sandAdmin, executionAdmin) {
+        _admin = sandAdmin;
+        if (beneficiary != address(0)) {
+            uint256 initialSupply = amount * (1 ether);
+            _mint(beneficiary, initialSupply);
+        }
+    }
+}
 ```
